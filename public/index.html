@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secret Santa 🎄</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎄 Secret Santa 🎄</h1>
+            <p class="subtitle">Inserisci il tuo nome, attendi che tutti si colleghino e ricorda: budget massimo 10€!</p>
+        </header>
+
+        <!-- Schermata iniziale: inserimento nome -->
+        <div id="nameScreen" class="screen">
+            <div class="card">
+                <h2>Inserisci il tuo nome</h2>
+                <div class="input-group">
+                    <input type="text" id="nameInput" placeholder="Il tuo nome..." maxlength="50" autocomplete="off">
+                    <button id="connectBtn" class="btn btn-primary">Avanti</button>
+                </div>
+                <p id="errorMessage" class="error-message"></p>
+            </div>
+        </div>
+
+        <!-- Schermata principale: lista partecipanti -->
+        <div id="mainScreen" class="screen hidden">
+            <div class="card">
+                <h2>Partecipanti connessi</h2>
+                <div id="participantsList" class="participants-list">
+                    <p class="loading">Caricamento...</p>
+                </div>
+                
+                <!-- Pulsante admin (solo per admin) -->
+                <div id="adminPanel" class="admin-panel hidden">
+                    <button id="startBtn" class="btn btn-success">🎁 Avvia Assegnazione</button>
+                    <p class="info-text">Clicca quando tutti sono connessi!</p>
+                </div>
+                
+                <!-- Pulsante attesa (per utenti normali) -->
+                <div id="waitingPanel" class="waiting-panel">
+                    <p class="info-text">⏳ Attendi che l'admin avvii l'assegnazione...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Schermata risultato: Secret Santa assegnato -->
+        <div id="resultScreen" class="screen hidden">
+            <div class="card result-card">
+                <div class="result-icon">🎁</div>
+                <h2>Il tuo Secret Santa è...</h2>
+                <div id="assignedName" class="assigned-name"></div>
+                <p class="info-text">Ricorda: non dire a nessuno chi hai ricevuto e non superare i 10€! 🤫</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="client.js"></script>
+</body>
+</html>
+

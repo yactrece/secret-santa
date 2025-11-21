@@ -1,0 +1,17 @@
+{
+  "name": "secret-santa-websocket",
+  "version": "1.0.0",
+  "description": "Secret Santa assignment game with WebSocket",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["secret-santa", "websocket", "game"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.6.1"
+  }
+}
+
