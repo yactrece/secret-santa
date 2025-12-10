@@ -4,6 +4,14 @@ let isAdmin = false;
 let isRegistered = false;
 let currentScreen = 'name';
 
+// Coppie proibite (non possono mai essere assegnate)
+const forbiddenPairs = [
+    ['Riccardo', 'Giulia'],
+    ['Lorenzo', 'Nicole'],
+    ['Tommaso', 'Aurora'],
+    ['Nicole', 'Aurora']
+];
+
 // Elementi DOM
 const nameScreen = document.getElementById('nameScreen');
 const mainScreen = document.getElementById('mainScreen');
@@ -105,7 +113,7 @@ function updateAdminPanel() {
         waitingPanel.classList.add('hidden');
         
         startBtn.addEventListener('click', () => {
-            socket.emit('startAssignment');
+            socket.emit('startAssignment', forbiddenPairs);
             startBtn.disabled = true;
             startBtn.textContent = '⏳ Elaborazione...';
         });
