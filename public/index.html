@@ -3,62 +3,94 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1424">
     <title>Secret Santa 🎄</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <div class="glow glow-red" aria-hidden="true"></div>
+    <div class="glow glow-green" aria-hidden="true"></div>
+
+    <div class="lights" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+
     <div class="container">
         <header>
-            <h1>🎄 Secret Santa 🎄</h1>
-            <p class="subtitle">Inserisci il tuo nome, attendi che tutti si colleghino e ricorda: budget massimo 10€!</p>
+            <p class="eyebrow">✦ Natale 2026 ✦</p>
+            <h1>Secret <em>Santa</em></h1>
+            <p class="subtitle">Scegli il tuo nome, attendi che tutti si colleghino e ricorda:</p>
+            <span class="budget-pill">🎁 budget massimo <strong>10€</strong></span>
         </header>
 
         <!-- Schermata iniziale: inserimento nome -->
         <div id="nameScreen" class="screen">
             <div class="card">
-                <h2>Inserisci il tuo nome</h2>
-                <div class="input-group">
-                    <input type="text" id="nameInput" placeholder="Il tuo nome..." maxlength="50" autocomplete="off">
-                    <button id="connectBtn" class="btn btn-primary">Avanti</button>
+                <div class="card-ribbon" aria-hidden="true"></div>
+                <h2>Chi sei?</h2>
+                <p class="card-hint">Tocca il tuo nome per entrare</p>
+                <div id="namePicker" class="name-picker">
+                    <p class="loading">Caricamento...</p>
                 </div>
-                <p id="errorMessage" class="error-message"></p>
             </div>
         </div>
 
         <!-- Schermata principale: lista partecipanti -->
         <div id="mainScreen" class="screen hidden">
             <div class="card">
-                <h2>Partecipanti connessi</h2>
+                <div class="card-ribbon" aria-hidden="true"></div>
+                <h2>Sotto l'albero</h2>
+                <p class="card-hint"><span class="live-dot"></span> Partecipanti connessi in tempo reale</p>
                 <div id="participantsList" class="participants-list">
                     <p class="loading">Caricamento...</p>
                 </div>
-                
+
                 <!-- Pulsante admin (solo per admin) -->
                 <div id="adminPanel" class="admin-panel hidden">
                     <button id="startBtn" class="btn btn-success">🎁 Avvia Assegnazione</button>
-                    <p class="info-text">Clicca quando tutti sono connessi!</p>
+                    <p class="info-text">Sei l'admin: clicca quando tutti sono connessi!</p>
                 </div>
-                
+
                 <!-- Pulsante attesa (per utenti normali) -->
                 <div id="waitingPanel" class="waiting-panel">
-                    <p class="info-text">⏳ Attendi che l'admin avvii l'assegnazione...</p>
+                    <div class="waiting-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <p class="info-text">Attendi che l'admin avvii l'assegnazione...</p>
                 </div>
+
+                <button id="leaveBtn" class="link-btn">Non sei tu? Cambia nome</button>
             </div>
         </div>
 
         <!-- Schermata risultato: Secret Santa assegnato -->
         <div id="resultScreen" class="screen hidden">
             <div class="card result-card">
-                <div class="result-icon">🎁</div>
-                <h2>Il tuo Secret Santa è...</h2>
-                <div id="assignedName" class="assigned-name"></div>
-                <p class="info-text">Ricorda: non dire a nessuno chi hai ricevuto e non superare i 10€! 🤫</p>
+                <div class="card-ribbon" aria-hidden="true"></div>
+                <div class="gift-stage">
+                    <button id="giftBtn" class="gift" aria-label="Apri il regalo">
+                        <span class="gift-lid"><span class="gift-bow"></span></span>
+                        <span class="gift-box"></span>
+                    </button>
+                    <p class="tap-hint">Tocca il regalo per scoprirlo</p>
+                </div>
+                <div class="reveal">
+                    <h2>Il tuo Secret Santa è...</h2>
+                    <div id="assignedName" class="assigned-name"></div>
+                    <p class="info-text">Ricorda: non dire a nessuno chi hai ricevuto e non superare i 10€! 🤫</p>
+                </div>
             </div>
         </div>
+
+        <p id="errorMessage" class="error-message" role="alert"></p>
     </div>
+
+    <canvas id="confetti" aria-hidden="true"></canvas>
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="client.js"></script>
+    <script src="fx.js"></script>
 </body>
 </html>
-

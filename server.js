@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const crypto = require('crypto');
 const path = require('path');
 
 const app = express();
@@ -10,11 +11,25 @@ const io = new Server(server);
 // Serve file statici dalla cartella public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Memorizza i partecipanti connessi
-const participants = new Map(); // socketId -> { name, socketId }
-let adminSocketId = null;
+// Chi può partecipare (la pagina mostra questi nomi come pulsanti)
+const ALLOWED_NAMES = ['Tommaso', 'Aurora', 'Giorgio', 'Arianna', 'Lorenzo', 'Nicole'];
+
+// Coppie che non possono pescarsi a vicenda
+const FORBIDDEN_PAIRS = [
+  ['Giorgio', 'Arianna'],
+  ['Lorenzo', 'Nicole'],
+  ['Tommaso', 'Aurora'],
+  ['Nicole', 'Aurora']
+];
+
+// Partecipanti registrati, per nome. Restano anche se il telefono si disconnette.
+const players = new Map(); // name -> { token, socketId | null }
+let adminName = null;
+let adminTimer = null;
 let assignmentStarted = false;
 let assignments = new Map(); // name -> assignedName
+
+const ADMIN_GRACE_MS = 30000; // ponytail: admin offline >30s passa al primo online
 
 // Funzione per verificare se una coppia è proibita
 function isForbiddenPair(name1, name2, forbiddenPairs) {
@@ -32,7 +47,7 @@ function isForbiddenPair(name1, name2, forbiddenPairs) {
 
 // Funzione per assegnare Secret Santa
 function assignSecretSanta(forbiddenPairs = []) {
-  const names = Array.from(participants.values()).map(p => p.name);
+  const names = Array.from(players.keys());
   
   if (names.length < 2) {
     return null; // Serve almeno 2 persone
@@ -126,117 +141,137 @@ function assignSecretSanta(forbiddenPairs = []) {
   return result;
 }
 
+function roster() {
+  return ALLOWED_NAMES.map(name => {
+    const p = players.get(name);
+    return { name, joined: !!p, online: !!(p && p.socketId) };
+  });
+}
+
+function broadcastRoster() {
+  io.emit('roster', roster());
+}
+
+function setAdmin(name) {
+  adminName = name;
+  clearTimeout(adminTimer);
+  players.forEach((p, n) => {
+    if (p.socketId) io.to(p.socketId).emit('isAdmin', n === adminName);
+  });
+}
+
 io.on('connection', (socket) => {
   console.log('Nuovo utente connesso:', socket.id);
-  
-  // Il primo utente diventa admin
-  if (adminSocketId === null) {
-    adminSocketId = socket.id;
-    socket.emit('isAdmin', true);
-    console.log('Admin impostato:', socket.id);
-  }
-  
-  // Invia la lista dei partecipanti connessi
-  socket.emit('participantsList', Array.from(participants.values()).map(p => p.name));
-  
-  // Gestione registrazione nome
-  socket.on('registerName', (name) => {
-    if (assignmentStarted) {
-      socket.emit('error', 'Le assegnazioni sono già iniziate!');
+  socket.emit('roster', roster());
+
+  // Registrazione o rientro (stesso nome + token salvato nel browser)
+  socket.on('registerName', (data) => {
+    const name = data && data.name;
+    const token = data && data.token;
+
+    if (!ALLOWED_NAMES.includes(name)) {
+      socket.emit('error', 'Nome non in lista!');
       return;
     }
-    
-    if (!name || name.trim() === '') {
-      socket.emit('error', 'Il nome non può essere vuoto!');
-      return;
+
+    let player = players.get(name);
+    if (player) {
+      if (player.token !== token) {
+        socket.emit('error', 'Questo nome è già stato preso!');
+        return;
+      }
+      player.socketId = socket.id; // rientro
+    } else {
+      if (assignmentStarted) {
+        socket.emit('error', 'Le assegnazioni sono già iniziate!');
+        return;
+      }
+      player = { token: crypto.randomUUID(), socketId: socket.id };
+      players.set(name, player);
     }
-    
-    // Controlla se il nome è già stato preso
-    const nameExists = Array.from(participants.values()).some(p => 
-      p.name.toLowerCase() === name.trim().toLowerCase()
-    );
-    
-    if (nameExists) {
-      socket.emit('error', 'Questo nome è già stato preso!');
-      return;
+
+    socket.data.name = name;
+    console.log(`Utente registrato: ${name} (${socket.id})`);
+
+    if (!adminName) adminName = name;
+    if (adminName === name) clearTimeout(adminTimer);
+
+    socket.emit('registered', { name, token: player.token });
+    socket.emit('isAdmin', adminName === name);
+    broadcastRoster();
+
+    if (assignmentStarted && assignments.has(name)) {
+      socket.emit('secretSanta', assignments.get(name));
     }
-    
-    participants.set(socket.id, { name: name.trim(), socketId: socket.id });
-    console.log(`Utente registrato: ${name.trim()} (${socket.id})`);
-    
-    // Notifica tutti i client della nuova lista
-    io.emit('participantsList', Array.from(participants.values()).map(p => p.name));
-    socket.emit('registered', true);
   });
-  
-  // Gestione avvio assegnazione (solo admin)
-  socket.on('startAssignment', (forbiddenPairs = []) => {
-    if (socket.id !== adminSocketId) {
+
+  // Uscita volontaria prima dell'estrazione (es. nome sbagliato)
+  socket.on('leave', () => {
+    const name = socket.data.name;
+    if (!name || assignmentStarted) return;
+    players.delete(name);
+    socket.data.name = null;
+    if (adminName === name) setAdmin(players.keys().next().value || null);
+    broadcastRoster();
+  });
+
+  // Avvio assegnazione (solo admin, divieti presi dal server)
+  socket.on('startAssignment', () => {
+    if (!socket.data.name || socket.data.name !== adminName) {
       socket.emit('error', 'Solo l\'admin può avviare le assegnazioni!');
       return;
     }
-    
+
     if (assignmentStarted) {
       socket.emit('error', 'Le assegnazioni sono già state avviate!');
       return;
     }
-    
-    if (participants.size < 2) {
+
+    if (players.size < 2) {
       socket.emit('error', 'Servono almeno 2 partecipanti!');
       return;
     }
-    
+
     assignmentStarted = true;
-    assignments = assignSecretSanta(forbiddenPairs);
-    
+    assignments = assignSecretSanta(FORBIDDEN_PAIRS);
+
     if (!assignments) {
       socket.emit('error', 'Errore nell\'assegnazione! Impossibile rispettare tutte le restrizioni con i partecipanti attuali.');
       assignmentStarted = false;
+      assignments = new Map();
       return;
     }
-    
-    console.log('Assegnazioni completate:', Array.from(assignments.entries()));
-    if (forbiddenPairs.length > 0) {
-      console.log('Coppie proibite rispettate:', forbiddenPairs);
-    }
-    
-    // Invia a ciascun partecipante il suo Secret Santa
-    participants.forEach((participant, socketId) => {
-      const assignedName = assignments.get(participant.name);
-      io.to(socketId).emit('secretSanta', assignedName);
+
+    console.log(`Assegnazioni completate (${assignments.size} partecipanti)`);
+
+    // Chi è offline lo riceve quando rientra
+    players.forEach((p, name) => {
+      if (p.socketId) io.to(p.socketId).emit('secretSanta', assignments.get(name));
     });
-    
-    // Notifica l'admin che è completato
+
     socket.emit('assignmentComplete');
   });
-  
-  // Gestione disconnessione
+
   socket.on('disconnect', () => {
     console.log('Utente disconnesso:', socket.id);
-    
-    // Se era l'admin, assegna il prossimo come admin
-    if (socket.id === adminSocketId) {
-      participants.delete(socket.id);
-      const remainingParticipants = Array.from(participants.keys());
-      if (remainingParticipants.length > 0) {
-        adminSocketId = remainingParticipants[0];
-        io.to(adminSocketId).emit('isAdmin', true);
-        console.log('Nuovo admin:', adminSocketId);
-      } else {
-        adminSocketId = null;
-      }
-    } else {
-      participants.delete(socket.id);
+    const name = socket.data.name;
+    const player = name && players.get(name);
+    if (!player || player.socketId !== socket.id) return; // già rientrato da un'altra connessione
+
+    player.socketId = null;
+    broadcastRoster();
+
+    if (name === adminName && !assignmentStarted) {
+      clearTimeout(adminTimer);
+      adminTimer = setTimeout(() => {
+        if (players.get(adminName)?.socketId) return;
+        const next = Array.from(players.entries()).find(([, p]) => p.socketId);
+        if (next) {
+          console.log('Nuovo admin:', next[0]);
+          setAdmin(next[0]);
+        }
+      }, ADMIN_GRACE_MS);
     }
-    
-    // Reset se tutti si disconnettono
-    if (participants.size === 0) {
-      assignmentStarted = false;
-      assignments.clear();
-    }
-    
-    // Aggiorna la lista per tutti
-    io.emit('participantsList', Array.from(participants.values()).map(p => p.name));
   });
 });
 
