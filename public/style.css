@@ -288,6 +288,21 @@ header h1 em {
 }
 .link-btn:hover { color: var(--red); }
 
+.reset-btn {
+    display: block;
+    margin: 18px auto 0;
+    padding: 10px 18px;
+    font: 500 0.9rem 'Inter', sans-serif;
+    color: var(--snow);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: background 0.2s, border-color 0.2s;
+}
+.reset-btn:hover { background: rgba(215, 38, 61, 0.35); border-color: var(--red); }
+
 /* ---------- Bottoni ---------- */
 .btn {
     position: relative;

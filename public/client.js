@@ -15,6 +15,8 @@ const adminPanel = document.getElementById('adminPanel');
 const waitingPanel = document.getElementById('waitingPanel');
 const startBtn = document.getElementById('startBtn');
 const leaveBtn = document.getElementById('leaveBtn');
+const resetBtn = document.getElementById('resetBtn');
+const resultCard = document.querySelector('.result-card');
 const assignedName = document.getElementById('assignedName');
 
 // Nome + token salvati: permettono di rientrare dopo blocco schermo o ricarica
@@ -49,6 +51,12 @@ leaveBtn.addEventListener('click', () => {
     showScreen('name');
 });
 
+resetBtn.addEventListener('click', () => {
+    if (confirm('Ricominciare da capo? Tutti tornano alla scelta del nome e l\'estrazione va rifatta.')) {
+        socket.emit('reset');
+    }
+});
+
 // Eventi Socket.IO
 socket.on('connect', () => {
     const saved = loadSaved();
@@ -80,6 +88,21 @@ socket.on('roster', (roster) => {
     renderParticipants(roster.filter(p => p.joined));
 });
 
+socket.on('reset', (adminName) => {
+    resultCard.classList.remove('opened', 'revealed');
+    assignedName.textContent = '';
+    startBtn.disabled = false;
+    startBtn.textContent = '🎁 Avvia Assegnazione';
+    if (myName === adminName) {
+        showScreen('main');
+    } else {
+        save(null);
+        myName = null;
+        isAdmin = false;
+        showScreen('name');
+    }
+});
+
 socket.on('secretSanta', (name) => {
     if (!resultScreen.classList.contains('hidden')) return; // già mostrato
     assignedName.textContent = name;
@@ -97,6 +120,11 @@ function showScreen(screen) {
     mainScreen.classList.toggle('hidden', screen !== 'main');
     resultScreen.classList.toggle('hidden', screen !== 'result');
     if (screen === 'main') updateAdminPanel();
+    updateResetBtn();
+}
+
+function updateResetBtn() {
+    resetBtn.classList.toggle('hidden', !isAdmin || !nameScreen.classList.contains('hidden'));
 }
 
 function renderNamePicker(roster) {
@@ -127,4 +155,5 @@ function renderParticipants(joined) {
 function updateAdminPanel() {
     adminPanel.classList.toggle('hidden', !isAdmin);
     waitingPanel.classList.toggle('hidden', isAdmin);
+    updateResetBtn();
 }

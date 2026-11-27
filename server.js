@@ -212,6 +212,24 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Ricomincia da capo (solo admin): tutti tornano alla scelta del nome, l'admin resta dentro
+  socket.on('reset', () => {
+    const name = socket.data.name;
+    if (!name || name !== adminName) {
+      socket.emit('error', 'Solo l\'admin può ricominciare!');
+      return;
+    }
+    const admin = players.get(name);
+    players.clear();
+    players.set(name, admin);
+    assignments = new Map();
+    assignmentStarted = false;
+    clearTimeout(adminTimer);
+    console.log('Partita ricominciata da', name);
+    io.emit('reset', name);
+    broadcastRoster();
+  });
+
   // Uscita volontaria prima dell'estrazione (es. nome sbagliato)
   socket.on('leave', () => {
     const name = socket.data.name;
