@@ -170,6 +170,17 @@ function showError(message) {
     errorTimer = setTimeout(() => { errorMessage.textContent = ''; }, 5000);
 }
 
+// Condivide il link della stanza: su iPhone/Mac il menu include AirDrop
+document.getElementById('inviteBtn').addEventListener('click', async () => {
+    const url = location.origin;
+    if (navigator.share) {
+        try { await navigator.share({ title: 'Secret Santa 🎄', text: 'Entra nel Secret Santa!', url }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); showError('Link copiato: ' + url); }
+    catch { showError('Manda questo link: ' + url); }
+});
+
 // Salva il risultato come immagine (disegnata su canvas, niente librerie)
 saveBtn.addEventListener('click', async () => {
     await document.fonts.ready;
