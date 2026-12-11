@@ -695,3 +695,25 @@ header h1 em {
         transition-duration: 0.01ms !important;
     }
 }
+
+.save-preview {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    background: rgba(5, 10, 20, 0.92);
+    color: var(--snow);
+    text-align: center;
+}
+.save-preview img {
+    max-width: 100%;
+    max-height: 70vh;
+    border-radius: 16px;
+    -webkit-touch-callout: default;
+}
+.save-preview .btn-small { grid-column: auto; padding: 11px 28px; }

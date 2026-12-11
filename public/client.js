@@ -28,6 +28,7 @@ const resetBtn = document.getElementById('resetBtn');
 const resultCard = document.querySelector('.result-card');
 const assignedName = document.getElementById('assignedName');
 const saveBtn = document.getElementById('saveBtn');
+const savePreview = document.getElementById('savePreview');
 
 // Nome + token salvati: permettono di rientrare dopo blocco schermo o ricarica
 function loadSaved() {
@@ -215,11 +216,14 @@ saveBtn.addEventListener('click', async () => {
         try { await navigator.share({ files: [file] }); return; }
         catch (e) { if (e.name === 'AbortError') return; }
     }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    // Niente condivisione (es. http): mostra l'immagine, su iPhone tieni premuto -> Salva in Foto
+    URL.revokeObjectURL(savePreview.querySelector('img').src);
+    savePreview.querySelector('img').src = URL.createObjectURL(blob);
+    savePreview.classList.remove('hidden');
+});
+
+savePreview.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'IMG') savePreview.classList.add('hidden');
 });
 
 function showScreen(screen) {
