@@ -52,10 +52,10 @@ function assignSecretSanta(forbiddenPairs = []) {
   // Mescola finché nessuno ha se stesso e non ci sono coppie proibite
   let valid = false;
   let attempts = 0;
-  const maxAttempts = 2000;
-  // Primi 1000 tentativi: niente scambi reciproci (A->B e B->A).
+  const maxAttempts = 21000;
+  // Primi 20000 tentativi: niente scambi reciproci (A->B e B->A).
   // Se nel gruppo è impossibile, i successivi 1000 li permettono.
-  const reciprocalAttempts = 1000;
+  const reciprocalAttempts = 20000;
   
   while (!valid && attempts < maxAttempts) {
     // Fisher-Yates shuffle
