@@ -125,7 +125,7 @@ function assignSecretSanta(forbiddenPairs = []) {
     valid = names.every((name, index) => {
       const assigned = shuffled[index];
       return name !== assigned && !isForbiddenPair(name, assigned, forbiddenPairs);
-    });
+    }) && new Set(shuffled).size === names.length; // nessuno pescato due volte
     
     if (!valid) {
       return null;
@@ -304,7 +304,10 @@ io.on('connection', (socket) => {
     players.delete(name);
     socket.data.name = null;
     settings.pairs = cleanPairs(settings.pairs);
-    if (adminName === name) setAdmin(players.keys().next().value || null);
+    if (adminName === name) {
+      const online = Array.from(players.entries()).find(([, p]) => p.socketId);
+      setAdmin(online ? online[0] : players.keys().next().value || null);
+    }
     else sendSettingsToAdmin();
     broadcastRoster();
   });

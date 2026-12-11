@@ -321,6 +321,7 @@ header h1 em {
     transition: filter 0.2s, transform 0.15s;
 }
 .btn-small:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.save-btn { margin-top: 18px; padding: 12px 22px; }
 .btn-small:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 
 .pairs-list {

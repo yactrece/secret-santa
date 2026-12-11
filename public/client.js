@@ -27,6 +27,7 @@ const leaveBtn = document.getElementById('leaveBtn');
 const resetBtn = document.getElementById('resetBtn');
 const resultCard = document.querySelector('.result-card');
 const assignedName = document.getElementById('assignedName');
+const saveBtn = document.getElementById('saveBtn');
 
 // Nome + token salvati: permettono di rientrare dopo blocco schermo o ricarica
 function loadSaved() {
@@ -161,10 +162,65 @@ socket.on('secretSanta', (name) => {
 });
 
 // Funzioni di utilità
+let errorTimer;
 function showError(message) {
     errorMessage.textContent = message;
-    setTimeout(() => { errorMessage.textContent = ''; }, 5000);
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { errorMessage.textContent = ''; }, 5000);
 }
+
+// Salva il risultato come immagine (disegnata su canvas, niente librerie)
+saveBtn.addEventListener('click', async () => {
+    await document.fonts.ready;
+    const c = document.createElement('canvas');
+    c.width = 1080; c.height = 1350;
+    const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 0, c.height);
+    bg.addColorStop(0, '#12203a'); bg.addColorStop(1, '#0b1424');
+    g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    for (let i = 0; i < 120; i++) {
+        g.beginPath();
+        g.arc(Math.random() * c.width, Math.random() * c.height, Math.random() * 3 + 1, 0, 7);
+        g.fill();
+    }
+    const box = g.createLinearGradient(140, 520, 940, 860);
+    box.addColorStop(0, '#d7263d'); box.addColorStop(1, '#9e1b2c');
+    g.fillStyle = box;
+    g.beginPath(); g.roundRect(120, 500, 840, 340, 40); g.fill();
+    g.textAlign = 'center';
+    g.fillStyle = '#f4c95d';
+    g.font = '600 44px Inter, sans-serif';
+    g.fillText('✦ SECRET SANTA ✦', 540, 260);
+    g.fillStyle = '#f6f3ee';
+    g.font = 'italic 600 64px Fraunces, Georgia, serif';
+    g.fillText('Il tuo Secret Santa è...', 540, 420);
+    let size = 140;
+    do { g.font = `800 ${size}px Fraunces, Georgia, serif`; size -= 6; }
+    while (g.measureText(assignedName.textContent).width > 760 && size > 40);
+    g.fillStyle = '#ffe7a8';
+    g.textBaseline = 'middle';
+    g.fillText(assignedName.textContent, 540, 675);
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#f6f3ee';
+    g.font = '500 48px Inter, sans-serif';
+    g.fillText(`🎁 budget massimo ${document.querySelector('.budget-value').textContent}`, 540, 1000);
+    g.fillStyle = 'rgba(246,243,238,0.6)';
+    g.font = '500 38px Inter, sans-serif';
+    g.fillText(myName ? `Per ${myName} · non dirlo a nessuno 🤫` : 'Non dirlo a nessuno 🤫', 540, 1100);
+
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const file = new File([blob], 'secret-santa.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 
 function showScreen(screen) {
     nameScreen.classList.toggle('hidden', screen !== 'name');
