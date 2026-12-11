@@ -27,13 +27,17 @@ Condividi l'URL con i tuoi colleghi. Puoi usare servizi come:
 
 ### 4. Gioca!
 
-1. Ognuno apre il link e **tocca il proprio nome** (la lista è `ALLOWED_NAMES` in `server.js`)
-2. Il **primo che sceglie il nome** diventa **admin**
-3. Quando tutti sono dentro, l'admin clicca su "🎁 Avvia Assegnazione"
-4. Ognuno apre il pacco e scopre il suo Secret Santa!
+1. Ognuno apre il link e **scrive il proprio nome**
+2. Il **primo che entra** diventa **admin**
+3. Quando tutti sono dentro, l'admin imposta nel suo pannello:
+   - il **budget** massimo (lo vedono tutti in tempo reale)
+   - le **coppie da non abbinare** (le vede solo lui)
+4. L'admin clicca su "🎁 Avvia Assegnazione"
+5. Ognuno apre il pacco e scopre il suo Secret Santa!
 
+Regole dell'estrazione: nessuno pesca se stesso, nessuna coppia vietata, niente scambi reciproci (A→B e B→A) quando possibile.
 Se il telefono si blocca o la pagina viene ricaricata, si rientra in automatico con lo stesso nome e lo stesso risultato.
-Le coppie vietate sono in `FORBIDDEN_PAIRS` in `server.js`. Per rifare l'estrazione da zero basta riavviare il server.
+L'admin può usare "↺ Ricomincia da capo" per rifare tutto (budget e coppie restano).
 
 ## ✨ Funzionalità
 

@@ -3,12 +3,20 @@ const STORAGE_KEY = 'secretSanta';
 
 let isAdmin = false;
 let myName = null;
+let names = [];   // partecipanti registrati
+let pairs = [];   // coppie vietate (solo admin)
 
 // Elementi DOM
 const nameScreen = document.getElementById('nameScreen');
 const mainScreen = document.getElementById('mainScreen');
 const resultScreen = document.getElementById('resultScreen');
-const namePicker = document.getElementById('namePicker');
+const nameInput = document.getElementById('nameInput');
+const connectBtn = document.getElementById('connectBtn');
+const budgetInput = document.getElementById('budgetInput');
+const pairA = document.getElementById('pairA');
+const pairB = document.getElementById('pairB');
+const addPairBtn = document.getElementById('addPairBtn');
+const pairsList = document.getElementById('pairsList');
 const errorMessage = document.getElementById('errorMessage');
 const participantsList = document.getElementById('participantsList');
 const adminPanel = document.getElementById('adminPanel');
@@ -30,11 +38,40 @@ function save(data) {
     } catch {}
 }
 
-// Scelta del nome
-namePicker.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-name]');
-    if (!btn || btn.disabled) return;
-    socket.emit('registerName', { name: btn.dataset.name });
+// Inserimento nome
+connectBtn.addEventListener('click', () => {
+    const name = nameInput.value.trim();
+    if (!name) {
+        showError('Inserisci un nome!');
+        return;
+    }
+    socket.emit('registerName', { name });
+});
+
+nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') connectBtn.click();
+});
+
+// Impostazioni admin: ogni modifica va al server, che rimanda lo stato valido
+function sendSettings(newPairs) {
+    socket.emit('updateSettings', { budget: Number(budgetInput.value), pairs: newPairs });
+}
+
+budgetInput.addEventListener('change', () => sendSettings(pairs));
+
+addPairBtn.addEventListener('click', () => {
+    const a = pairA.value, b = pairB.value;
+    if (!a || !b || a === b) {
+        showError('Scegli due persone diverse!');
+        return;
+    }
+    sendSettings([...pairs, [a, b]]);
+});
+
+pairsList.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-index]');
+    if (!btn) return;
+    sendSettings(pairs.filter((_, i) => i !== Number(btn.dataset.index)));
 });
 
 startBtn.addEventListener('click', () => {
@@ -84,8 +121,20 @@ socket.on('error', (message) => {
 });
 
 socket.on('roster', (roster) => {
-    renderNamePicker(roster);
-    renderParticipants(roster.filter(p => p.joined));
+    names = roster.map(p => p.name);
+    renderParticipants(roster);
+    renderPairPicker();
+});
+
+socket.on('budget', (budget) => {
+    document.querySelectorAll('.budget-value').forEach(el => { el.textContent = budget + '€'; });
+    if (document.activeElement !== budgetInput) budgetInput.value = budget;
+});
+
+socket.on('settings', (settings) => {
+    pairs = settings.pairs;
+    if (document.activeElement !== budgetInput) budgetInput.value = settings.budget;
+    renderPairs();
 });
 
 socket.on('reset', (adminName) => {
@@ -127,15 +176,39 @@ function updateResetBtn() {
     resetBtn.classList.toggle('hidden', !isAdmin || !nameScreen.classList.contains('hidden'));
 }
 
-function renderNamePicker(roster) {
-    namePicker.replaceChildren(...roster.map(p => {
-        const btn = document.createElement('button');
-        btn.className = 'name-chip';
-        btn.dataset.name = p.name;
-        btn.textContent = p.name;
-        btn.disabled = p.joined;
-        if (p.joined) btn.title = 'Già entrato';
-        return btn;
+function renderPairPicker() {
+    for (const select of [pairA, pairB]) {
+        const prev = select.value;
+        select.replaceChildren(...names.map(n => {
+            const opt = document.createElement('option');
+            opt.value = n;
+            opt.textContent = n;
+            return opt;
+        }));
+        if (names.includes(prev)) select.value = prev;
+    }
+    if (pairA.value === pairB.value && names.length > 1) pairB.value = names.find(n => n !== pairA.value);
+}
+
+function renderPairs() {
+    if (pairs.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'pairs-empty';
+        empty.textContent = 'Nessuna coppia: tutti possono pescare tutti.';
+        pairsList.replaceChildren(empty);
+        return;
+    }
+    pairsList.replaceChildren(...pairs.map(([a, b], i) => {
+        const li = document.createElement('li');
+        li.className = 'pair-chip';
+        const label = document.createElement('span');
+        label.textContent = `${a} ✕ ${b}`;
+        const remove = document.createElement('button');
+        remove.dataset.index = i;
+        remove.setAttribute('aria-label', `Rimuovi ${a} e ${b}`);
+        remove.textContent = '×';
+        li.append(label, remove);
+        return li;
     }));
 }
 

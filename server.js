@@ -11,16 +11,9 @@ const io = new Server(server);
 // Serve file statici dalla cartella public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Chi può partecipare (la pagina mostra questi nomi come pulsanti)
-const ALLOWED_NAMES = ['Tommaso', 'Aurora', 'Giorgio', 'Arianna', 'Lorenzo', 'Nicole'];
-
-// Coppie che non possono pescarsi a vicenda
-const FORBIDDEN_PAIRS = [
-  ['Giorgio', 'Arianna'],
-  ['Lorenzo', 'Nicole'],
-  ['Tommaso', 'Aurora'],
-  ['Nicole', 'Aurora']
-];
+// Impostazioni scelte dall'admin prima dell'estrazione
+const settings = { budget: 10, pairs: [] }; // pairs: [[nomeA, nomeB], ...] mai abbinati
+const MAX_NAME = 30;
 
 // Partecipanti registrati, per nome. Restano anche se il telefono si disconnette.
 const players = new Map(); // name -> { token, socketId | null }
@@ -149,14 +142,36 @@ function assignSecretSanta(forbiddenPairs = []) {
 }
 
 function roster() {
-  return ALLOWED_NAMES.map(name => {
-    const p = players.get(name);
-    return { name, joined: !!p, online: !!(p && p.socketId) };
-  });
+  return Array.from(players.entries()).map(([name, p]) => ({ name, online: !!p.socketId }));
 }
 
 function broadcastRoster() {
   io.emit('roster', roster());
+}
+
+// Nome già registrato con grafia diversa (Tommaso / tommaso)
+function findName(name) {
+  const key = name.toLowerCase();
+  return Array.from(players.keys()).find(n => n.toLowerCase() === key);
+}
+
+// Coppie valide: due nomi diversi, entrambi registrati, senza doppioni
+function cleanPairs(pairs) {
+  const seen = new Set();
+  return (Array.isArray(pairs) ? pairs : []).filter(pair => {
+    if (!Array.isArray(pair) || pair.length !== 2) return false;
+    const [a, b] = pair;
+    if (a === b || !players.has(a) || !players.has(b)) return false;
+    const key = [a, b].sort().join('\u0000');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function sendSettingsToAdmin() {
+  const admin = adminName && players.get(adminName);
+  if (admin && admin.socketId) io.to(admin.socketId).emit('settings', settings);
 }
 
 function setAdmin(name) {
@@ -165,22 +180,33 @@ function setAdmin(name) {
   players.forEach((p, n) => {
     if (p.socketId) io.to(p.socketId).emit('isAdmin', n === adminName);
   });
+  sendSettingsToAdmin();
 }
 
 io.on('connection', (socket) => {
   console.log('Nuovo utente connesso:', socket.id);
   socket.emit('roster', roster());
+  socket.emit('budget', settings.budget);
 
   // Registrazione o rientro (stesso nome + token salvato nel browser)
   socket.on('registerName', (data) => {
-    const name = data && data.name;
+    const raw = data && typeof data.name === 'string' ? data.name.trim() : '';
     const token = data && data.token;
 
-    if (!ALLOWED_NAMES.includes(name)) {
-      socket.emit('error', 'Nome non in lista!');
+    if (!raw) {
+      socket.emit('error', 'Il nome non può essere vuoto!');
+      return;
+    }
+    if (raw.length > MAX_NAME) {
+      socket.emit('error', `Nome troppo lungo (max ${MAX_NAME} caratteri)!`);
       return;
     }
 
+    const name = findName(raw) || raw;
+    if (socket.data.name && socket.data.name !== name && players.has(socket.data.name)) {
+      socket.emit('error', `Sei già entrato come ${socket.data.name}!`);
+      return;
+    }
     let player = players.get(name);
     if (player) {
       if (player.token !== token) {
@@ -205,6 +231,7 @@ io.on('connection', (socket) => {
 
     socket.emit('registered', { name, token: player.token });
     socket.emit('isAdmin', adminName === name);
+    if (adminName === name) socket.emit('settings', settings);
     broadcastRoster();
 
     if (assignmentStarted && assignments.has(name)) {
@@ -222,6 +249,7 @@ io.on('connection', (socket) => {
     const admin = players.get(name);
     players.clear();
     players.set(name, admin);
+    io.sockets.sockets.forEach(s => { if (s.data.name !== name) s.data.name = null; });
     assignments = new Map();
     assignmentStarted = false;
     clearTimeout(adminTimer);
@@ -230,13 +258,37 @@ io.on('connection', (socket) => {
     broadcastRoster();
   });
 
+  // Impostazioni (solo admin, prima dell'estrazione): budget e coppie vietate
+  socket.on('updateSettings', (data) => {
+    if (!socket.data.name || socket.data.name !== adminName) {
+      socket.emit('error', 'Solo l\'admin può cambiare le impostazioni!');
+      return;
+    }
+    if (assignmentStarted) {
+      socket.emit('error', 'Le assegnazioni sono già state avviate!');
+      return;
+    }
+    const budget = Number(data && data.budget);
+    if (!Number.isInteger(budget) || budget < 1 || budget > 1000) {
+      socket.emit('error', 'Budget non valido (da 1 a 1000 €)!');
+      socket.emit('settings', settings);
+      return;
+    }
+    settings.budget = budget;
+    settings.pairs = cleanPairs(data.pairs);
+    io.emit('budget', settings.budget);
+    socket.emit('settings', settings);
+  });
+
   // Uscita volontaria prima dell'estrazione (es. nome sbagliato)
   socket.on('leave', () => {
     const name = socket.data.name;
     if (!name || assignmentStarted) return;
     players.delete(name);
     socket.data.name = null;
+    settings.pairs = cleanPairs(settings.pairs);
     if (adminName === name) setAdmin(players.keys().next().value || null);
+    else sendSettingsToAdmin();
     broadcastRoster();
   });
 
@@ -258,7 +310,7 @@ io.on('connection', (socket) => {
     }
 
     assignmentStarted = true;
-    assignments = assignSecretSanta(FORBIDDEN_PAIRS);
+    assignments = assignSecretSanta(cleanPairs(settings.pairs));
 
     if (!assignments) {
       socket.emit('error', 'Errore nell\'assegnazione! Impossibile rispettare tutte le restrizioni con i partecipanti attuali.');
