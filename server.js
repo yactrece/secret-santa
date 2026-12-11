@@ -169,9 +169,25 @@ function cleanPairs(pairs) {
   });
 }
 
+// Prova l'estrazione con le impostazioni attuali, per avvisare l'admin prima dell'avvio:
+// 'ok' | 'reciprocal' (scambio A<->B inevitabile) | 'impossible' | null (meno di 2 persone)
+function checkSettings() {
+  if (players.size < 2) return null;
+  const trial = assignSecretSanta(cleanPairs(settings.pairs));
+  if (!trial) return 'impossible';
+  for (const [giver, receiver] of trial) {
+    if (trial.get(receiver) === giver) return 'reciprocal';
+  }
+  return 'ok';
+}
+
+function adminView() {
+  return { ...settings, check: checkSettings() };
+}
+
 function sendSettingsToAdmin() {
   const admin = adminName && players.get(adminName);
-  if (admin && admin.socketId) io.to(admin.socketId).emit('settings', settings);
+  if (admin && admin.socketId) io.to(admin.socketId).emit('settings', adminView());
 }
 
 function setAdmin(name) {
@@ -231,7 +247,7 @@ io.on('connection', (socket) => {
 
     socket.emit('registered', { name, token: player.token });
     socket.emit('isAdmin', adminName === name);
-    if (adminName === name) socket.emit('settings', settings);
+    if (!assignmentStarted) sendSettingsToAdmin();
     broadcastRoster();
 
     if (assignmentStarted && assignments.has(name)) {
@@ -256,6 +272,7 @@ io.on('connection', (socket) => {
     console.log('Partita ricominciata da', name);
     io.emit('reset', name);
     broadcastRoster();
+    sendSettingsToAdmin();
   });
 
   // Impostazioni (solo admin, prima dell'estrazione): budget e coppie vietate
@@ -271,13 +288,13 @@ io.on('connection', (socket) => {
     const budget = Number(data && data.budget);
     if (!Number.isInteger(budget) || budget < 1 || budget > 1000) {
       socket.emit('error', 'Budget non valido (da 1 a 1000 €)!');
-      socket.emit('settings', settings);
+      socket.emit('settings', adminView());
       return;
     }
     settings.budget = budget;
     settings.pairs = cleanPairs(data.pairs);
     io.emit('budget', settings.budget);
-    socket.emit('settings', settings);
+    socket.emit('settings', adminView());
   });
 
   // Uscita volontaria prima dell'estrazione (es. nome sbagliato)

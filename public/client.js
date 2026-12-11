@@ -17,6 +17,7 @@ const pairA = document.getElementById('pairA');
 const pairB = document.getElementById('pairB');
 const addPairBtn = document.getElementById('addPairBtn');
 const pairsList = document.getElementById('pairsList');
+const pairsWarning = document.getElementById('pairsWarning');
 const errorMessage = document.getElementById('errorMessage');
 const participantsList = document.getElementById('participantsList');
 const adminPanel = document.getElementById('adminPanel');
@@ -135,6 +136,7 @@ socket.on('settings', (settings) => {
     pairs = settings.pairs;
     if (document.activeElement !== budgetInput) budgetInput.value = settings.budget;
     renderPairs();
+    renderWarning(settings.check);
 });
 
 socket.on('reset', (adminName) => {
@@ -188,6 +190,18 @@ function renderPairPicker() {
         if (names.includes(prev)) select.value = prev;
     }
     if (pairA.value === pairB.value && names.length > 1) pairB.value = names.find(n => n !== pairA.value);
+}
+
+const WARNINGS = {
+    reciprocal: '⚠️ Con queste coppie qualcuno si scambierà il regalo a vicenda (A pesca B e B pesca A). Per evitarlo togli una coppia o aspetta altri partecipanti.',
+    impossible: '⛔ Con queste coppie l\'estrazione è impossibile: togli almeno una coppia.'
+};
+
+function renderWarning(check) {
+    const text = WARNINGS[check];
+    pairsWarning.textContent = text || '';
+    pairsWarning.classList.toggle('hidden', !text);
+    pairsWarning.classList.toggle('is-blocking', check === 'impossible');
 }
 
 function renderPairs() {
